@@ -1,55 +1,53 @@
 import { applogger } from './logger.mjs'
 import nodemailer from 'nodemailer'
 
+const getTransporter = () => {
+  console.log('getTransporter called with SMTP_TYPE: ' + process.env.SMTP_TYPE)
+  if (process.env.SMTP_TYPE === 'smtp_secure') {
+    return nodemailer.createTransport({
+      host: process.env.SMTP_SERVER,
+      secureConnection: false,
+      port: 587,
+      tls: {
+        ciphers: 'SSLv3'
+      },
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD
+      }
+    })
+  }
+
+  throw new Error('Unsupported SMTP_TYPE: ' + process.env.SMTP_TYPE)
+}
 
 export default {
+  getTransporter,
+
   sendEmail: async (contact, subject, message) => {
-    return new Promise((resolve, reject) => {
+    if (process.env.SMTP_DISABLED === 'true') {
+      console.log(`FAKE SMTP: sending email with subject: "${subject}", message: "${message}"`)
+      return
+    }
 
-      if (process.env.SMTP_DISABLED === 'true') {
-        console.log(`FAKE SMTP: sending email with subject: "${subject}", message: "${message}"`)
-        resolve()
-        return
-      }
-
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_SERVER, // hostname
-        secureConnection: false, // TLS requires secureConnection to be false
-        port: 587, // port for secure SMTP
-        tls: {
-          ciphers: 'SSLv3'
-        },
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASSWORD
-        }
-      })
-
+    try {
+      const transporter = getTransporter()
       const strippedHtml = message.replace(/<[^>]+>/g, '')
 
       const mailOptions = {
-        from: process.env.SMTP_EMAIL, // sender address (who sends)
-        to: contact, // list of receivers (who receives)
-        subject: subject, // Subject line
-        text: strippedHtml, // plaintext body
-        html: message // html body
+        from: process.env.SMTP_EMAIL,
+        to: contact,
+        subject,
+        text: strippedHtml,
+        html: message
       }
 
       applogger.debug({ contact, subject, message }, 'sending email')
-      try {
-        transporter.sendMail(mailOptions, function (error, info) {
-          if (error) {
-            reject(error)
-            applogger.error(error, 'Cannot send email to ' + contact)
-          } else {
-            resolve()
-            applogger.info('Email sent to ' + contact)
-          }
-        })
-      } catch (error) {
-        reject(error)
-        applogger.error(error, 'Cannot send email to ' + contact)
-      }
-    })
+      await transporter.sendMail(mailOptions)
+      applogger.info('Email sent to ' + contact)
+    } catch (error) {
+      applogger.error(error, 'Cannot send email to ' + contact)
+      throw error
+    }
   }
 }
