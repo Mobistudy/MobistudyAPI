@@ -66,12 +66,13 @@ export default async function () {
   app.use(function (err, req, res, next) {
     applogger.error(err, 'General error')
 
-    // set locals, only providing error in development
-    res.locals.message = err.message
-    res.locals.error = req.app.get('env') === 'development' ? err : {}
+    console.error(err.stack)
 
-    // render the error page
-    res.status(err.status || 500)
+    if (res.headersSent) {
+      return next(err)
+    }
+
+    res.status(500)
     res.send('<p>INTERNAL ERROR</p>')
   })
 
