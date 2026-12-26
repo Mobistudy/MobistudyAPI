@@ -6,8 +6,9 @@ const getTransporter = () => {
   if (process.env.SMTP_TYPE === 'smtp_secure') {
     return nodemailer.createTransport({
       host: process.env.SMTP_SERVER,
+      secure: true,
       secureConnection: false,
-      port: 587,
+      port: process.env.SMTP_PORT,
       tls: {
         ciphers: 'SSLv3'
       },
@@ -16,6 +17,20 @@ const getTransporter = () => {
         pass: process.env.SMTP_PASSWORD
       }
     })
+  } else if (process.env.SMTP_TYPE === 'smtp_insecure') {
+    let transportConfig = {
+      host: process.env.SMTP_SERVER,
+      secure: false,
+      port: process.env.SMTP_PORT
+    }
+
+    if (process.env.SMTP_USER && process.env.SMTP_PASSWORD) {
+      transportConfig.auth = {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASSWORD
+      }
+    }
+    return nodemailer.createTransport(transportConfig)
   }
 
   throw new Error('Unsupported SMTP_TYPE: ' + process.env.SMTP_TYPE)
